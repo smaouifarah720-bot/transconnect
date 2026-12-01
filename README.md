@@ -55,4 +55,4 @@
 * **Pourquoi ne faut-il jamais mettre d'information secrète dans un JWT ?**
   * Parce que le *header* et le *payload* d'un JWT sont simplement encodés en **Base64URL** et non chiffrés : n'importe qui interceptant le jeton peut le décoder et lire son contenu en clair.
 * **Pourquoi un transporteur ne doit-il pas voir les offres de ses concurrents (`/api/expeditions/{id}/offres/`) ?**
-  * Pour préserver le secret des affaires et l'équité commerciale : voir les tarifs et conditions proposés par les concurrents permettrait à un transporteur de sous-enchérir artificiellement au détriment d'une concurrence saine.
+  * Pour préserver le secret des affaires et l'équité commerciale : voir les tarifs et conditions proposés par les concurrents permettrait à un transporteur de sous-enchérir artificiellement au détriment d'une concurrence saine
