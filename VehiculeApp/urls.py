@@ -8,7 +8,6 @@ from .views import (
     VehiculeUpdate,
 )
 
-
 urlpatterns = [
     path("", VehiculeList.as_view(), name="vehicule_list"),
     path("create/", VehiculeCreate.as_view(), name="vehicule_create"),

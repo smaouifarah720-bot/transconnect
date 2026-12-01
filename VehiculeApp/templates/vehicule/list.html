@@ -1,44 +1,81 @@
-{% extends "expedition/base.html" %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Véhicules — TransConnect</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
-{% block title %}Véhicules | TransConnect{% endblock %}
+    <!-- Top Navigation Bar matching Entreprises -->
+    <header class="bg-white border-b border-slate-100">
+        <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+            <a href="/" class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold flex items-center justify-center shadow-sm">
+                    T
+                </span>
+                <span class="font-bold text-lg text-slate-900">TransConnect</span>
+            </a>
 
-{% block content %}
-    <div class="page-heading">
-        <div>
-            <p class="eyebrow">GESTION DES VÉHICULES</p>
-            <h1>Véhicules</h1>
-            <p class="page-subtitle">Consultez et gérez les véhicules enregistrés.</p>
+            <nav class="flex items-center gap-6 text-sm font-medium">
+                <a href="/expedition/" class="text-slate-600 hover:text-slate-900 transition">Expéditions</a>
+                <a href="/entreprises/" class="text-slate-600 hover:text-slate-900 transition">Entreprises</a>
+                <a href="/vehicules/" class="text-indigo-600 font-semibold">Véhicules</a>
+                <a href="{% url 'vehicule_create' %}"
+                   class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition">
+                    Nouveau véhicule
+                </a>
+            </nav>
         </div>
-        <a class="button button-primary" href="{% url 'vehicule_create' %}">+ Créer un véhicule</a>
-    </div>
-    <section class="panel">
-        {% if vehicules %}
-            <div class="table-wrap">
-                <table class="shipment-table">
-                    <thead><tr><th>Immatriculation</th><th>Type</th><th>Capacité</th><th>Disponibilité</th><th>Entreprise</th><th>Actions</th></tr></thead>
-                    <tbody>
-                        {% for vehicule in vehicules %}
-                            <tr>
-                                <td><a class="reference-link" href="{% url 'vehicule_detail' pk=vehicule.pk %}">{{ vehicule.immatriculation }}</a></td>
-                                <td>{{ vehicule.get_type_vehicule_display }}</td>
-                                <td>{{ vehicule.capacite_kg }} kg</td>
-                                <td>{% if vehicule.disponible %}Disponible{% else %}Indisponible{% endif %}</td>
-                                <td>{{ vehicule.entreprise }}</td>
-                                <td class="table-actions">
-                                    <a href="{% url 'vehicule_update' pk=vehicule.pk %}">Modifier</a>
-                                    <a class="text-danger" href="{% url 'vehicule_delete' pk=vehicule.pk %}">Supprimer</a>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-10">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+            <div>
+                <p class="text-xs font-bold tracking-wider text-indigo-600 uppercase mb-1">
+                    GESTION DES VÉHICULES
+                </p>
+                <h1 class="text-3xl font-extrabold text-slate-900">Véhicules</h1>
+                <p class="text-slate-500 mt-1">
+                    Consultez et gérez les véhicules enregistrés.
+                </p>
             </div>
-        {% else %}
-            <div class="empty-state">
-                <h3>Aucun véhicule pour le moment</h3>
-                <p>Ajoutez un véhicule pour commencer.</p>
-                <a class="button button-primary" href="{% url 'vehicule_create' %}">Créer un véhicule</a>
-            </div>
-        {% endif %}
-    </section>
-{% endblock %}
+
+            <a href="{% url 'vehicule_create' %}"
+               class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition">
+                + Créer un véhicule
+            </a>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-100 text-xs font-bold uppercase tracking-wider text-slate-400">
+                            <th class="py-4 px-6">Véhicule / Immatriculation</th>
+                            <th class="py-4 px-6">Type</th>
+                            <th class="py-4 px-6">Capacité</th>
+                            <th class="py-4 px-6">Entreprise</th>
+                            <th class="py-4 px-6 text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
+                        {% for vehicule in object_list %}
+                        <tr class="hover:bg-slate-50/70 transition">
+                            <td class="py-4 px-6 font-bold">
+                                <a href="{% url 'vehicule_detail' vehicule.pk %}" class="text-indigo-600 hover:underline">
+                                    {{ vehicule.immatriculation|default:vehicule }}
+                                </a>
+                            </td>
+                            <td class="py-4 px-6">
+                                {{ vehicule.type_vehicule|default:"—" }}
+                            </td>
+                            <td class="py-4 px-6">
+                                {{ vehicule.capacite_kg|default:"—" }}
+                            </td>
+                            <td class="py-4 px-6">
+                                {{ vehicule.entreprise|default:"—" }}
+                            </td>
+                            <td class="py-4 px-6
