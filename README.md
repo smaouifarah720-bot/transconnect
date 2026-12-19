@@ -112,7 +112,15 @@ Les prompts préparent du texte. Les outils qu’ils citent contrôlent les droi
 
 ### Essais et résultats
 
-Les tableaux distinguent les essais Inspector **CLI** en mode Modern, les requêtes HTTP et les tests Django sur données fictives. L’interface graphique et Claude n’ont pas été utilisés. Les blocs IV et V ont été testés avant activation du JWT. Sur la version finale, ajouter systématiquement le jeton.
+Les tableaux distinguent les essais Inspector **CLI** en mode Modern, les requêtes HTTP et les tests Django sur données fictives. L’interface graphique d’Inspector 2.17.0 a aussi été testée dans Edge automatisé en mode Modern avec un JWT de transporteur et une base isolée. Claude n’a pas été utilisé. Les blocs IV et V ont été testés avant activation du JWT. Sur la version finale, ajouter systématiquement le jeton.
+
+| Vérification graphique après activation du JWT | Attendu | Observé |
+|---|---|---|
+|Connexion et onglet Tools|Outils du Jalon 3|9 outils, badge READ-ONLY et descriptions des cinq filtres de recherche|
+|mes_vehicules|Véhicules du transporteur|TEST0 visible|
+|rechercher_expeditions|Recherche indépendante de la casse|DEMO pour Sfax et sfax|
+|Ressource mon_entreprise|Société du transporteur|Demo2|
+|Prompt Trajets compatibles avec mon véhicule|Confirmation demandée|Sfax, TEST0 et consigne de confirmation dans le message|
 
 #### IV. Recherche
 
@@ -179,7 +187,7 @@ uv run python manage.py test config
 uv run python manage.py test
 ```
 
-Contrôle sous Windows avec uv et le verrou du projet, 16 tests réussis dont les 2 tests initiaux, aucun échec ni test ignoré. Aucun problème signalé par check, aucune migration à créer. La suite teste notamment le démarrage et l’arrêt ASGI, le site, le CSS, les quatre ressources DRF et l’admin. Les messages d’erreur produits par les cas négatifs sont attendus.
+Contrôle sous Windows avec uv et le verrou du projet, 17 tests réussis dont les 2 tests initiaux, aucun échec ni test ignoré. Aucun problème signalé par check, aucune migration à créer. La suite teste notamment le démarrage et l’arrêt ASGI, le site, le CSS, les quatre ressources DRF et l’admin. Les deux routes HTML de suppression d’une expédition présentent une confirmation au propriétaire et refusent les actions anonymes ou étrangères. Les messages d’erreur produits par les cas négatifs sont attendus.
 
 ### Rapport court
 
