@@ -163,3 +163,19 @@ class MCPTests(TestCase):
                 data = mon_entreprise()
                 self.assertEqual(data["id"], company.pk)
                 self.assertEqual(set(data), {"id", "raison_social", "type_entreprise"})
+
+    def test_withdraw(self):
+        with self.login_as(self.t):
+            pk = offres.proposer_offre(self.e.reference, self.v.pk, 20, 2)["id"]
+        for company in (self.z, self.a):
+            with self.login_as(company), self.assertRaises(ToolError):
+                offres.retirer_offre(pk)
+        with self.login_as(self.t):
+            self.assertEqual(offres.retirer_offre(pk)["offre_retiree"], pk)
+            self.assertFalse(offre.objects.filter(pk=pk).exists())
+            with self.assertRaises(ToolError):
+                offres.retirer_offre(pk)
+            pk = offres.proposer_offre(self.e.reference, self.v.pk, 20, 2)["id"]
+            offre.objects.filter(pk=pk).update(statut="r")
+            with self.assertRaises(ToolError):
+                offres.retirer_offre(pk)

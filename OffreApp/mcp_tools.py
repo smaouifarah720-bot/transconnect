@@ -1,6 +1,8 @@
 from typing import Annotated
 
 from mcp.server.mcpserver.exceptions import ToolError
+from django.db import transaction
+from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from config.mcp import mcp
@@ -29,3 +31,17 @@ def proposer_offre(
         'delai_jours': delai_jours,
     }, context={"entreprise": entreprise})
     return enregistrer(serializer)
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True))
+def retirer_offre(
+    offre_id: Annotated[int, Field(description="Identifiant de votre offre encore proposée", gt=0)],
+) -> dict:
+    """Supprime définitivement une offre proposée par le transporteur connecté."""
+    entreprise = entreprise_courante("transporteur")
+    with transaction.atomic():
+        proposition = entreprise.offres.select_for_update().filter(pk=offre_id, statut="p").first()
+        if not proposition:
+            raise ToolError("Offre proposée introuvable.")
+        proposition.delete()
+    return {"offre_retiree": offre_id}
