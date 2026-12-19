@@ -18,3 +18,4 @@ mcp = MCPServer(
 import ExpeditionApp.mcp_tools  # noqa: E402,F401
 import VehiculeApp.mcp_tools  # noqa: E402,F401
 import OffreApp.mcp_tools  # noqa: E402,F401
+import EntrepriseApp.mcp_tools  # noqa: E402,F401

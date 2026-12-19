@@ -154,3 +154,12 @@ class MCPTests(TestCase):
         with self.login_as(self.t), self.assertRaises(ToolError):
             expeditions.offres_recues(self.e.reference)
         self.assertIn("sans rien accepter", expeditions.comparer_offres(self.e.reference))
+
+    def test_company(self):
+        from EntrepriseApp.mcp_tools import mon_entreprise
+
+        for company in (self.a, self.b, self.t, self.z):
+            with self.login_as(company):
+                data = mon_entreprise()
+                self.assertEqual(data["id"], company.pk)
+                self.assertEqual(set(data), {"id", "raison_social", "type_entreprise"})
