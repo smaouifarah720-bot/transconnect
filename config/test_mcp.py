@@ -113,3 +113,16 @@ class MCPTests(TestCase):
                 offres.proposer_offre(self.e.reference, self.v.pk, 20, 1)
         self.client.force_login(self.t.gerant)
         self.assertEqual(self.client.get("/api/offres/").json(), [data])
+
+    def test_publish(self):
+        with self.login_as(self.b):
+            for city, weight, date in [("sfax", 1, self.date), ("Tunis", 0, self.date),
+                                       ("Tunis", 1, self.date - timedelta(days=4))]:
+                with self.assertRaises(ToolError):
+                    expeditions.publier_expedition("Sfax", city, weight, date, "Test")
+            data = expeditions.publier_expedition("Sfax", "Tunis", 5, self.date, "Test")
+            self.assertEqual(data["entreprise"], self.b.pk)
+            self.assertEqual(data["statut"], "publiee")
+            self.assertEqual(self.a.expeditions.count(), 1)
+        with self.login_as(self.t), self.assertRaises(ToolError):
+            expeditions.publier_expedition("Sfax", "Tunis", 5, self.date, "Test")
