@@ -1,18 +1,15 @@
+from django.utils import timezone
 from rest_framework import serializers
-from .models import Offre
+
+from config.serializer_mixins import ModelCleanMixin
+from .models import offre
 
 
-class OffreSerializer(serializers.ModelSerializer):
+class OffreSerializer(ModelCleanMixin, serializers.ModelSerializer):
+    type_vehicule = serializers.CharField(source="vehicule.type_vehicule", read_only=True)
+    date_proposition = serializers.DateTimeField(default=timezone.now)
+
     class Meta:
-        model = Offre
-        fields = '__all__'
-        read_only_fields = ['transporteur']
-
-    def validate_vehicule(self, vehicule):
-        request = self.context.get('request')
-        if request and hasattr(request.user, 'entreprise'):
-            if vehicule.entreprise != request.user.entreprise:
-                raise serializers.ValidationError(
-                    "Ce véhicule n'appartient pas à votre entreprise de transport."
-                )
-        return vehicule
+        model = offre
+        fields = "__all__"
+        read_only_fields = ("entreprise", "statut")

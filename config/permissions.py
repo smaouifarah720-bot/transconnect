@@ -8,7 +8,8 @@ class IsChargeur(permissions.BasePermission):
         return bool(
             request.user
             and request.user.is_authenticated
-            and request.user.role == 'chargeur'
+            and request.user.role == 'c'
+            and getattr(getattr(request.user, 'entreprise', None), 'type_entreprise', None) == 'c'
         )
 
 
@@ -19,7 +20,8 @@ class IsTransporteur(permissions.BasePermission):
         return bool(
             request.user
             and request.user.is_authenticated
-            and request.user.role == 'transporteur'
+            and request.user.role == 't'
+            and getattr(getattr(request.user, 'entreprise', None), 'type_entreprise', None) == 't'
         )
 
 
@@ -29,7 +31,7 @@ class IsOwnerEntrepriseOrAdmin(permissions.BasePermission):
     def has_object_permission(self, request, view, obj):
         if not (request.user and request.user.is_authenticated):
             return False
-        if request.user.role == 'administrateur':
+        if request.user.role == 'admin':
             return True
         owner_field = getattr(view, 'owner_field', 'entreprise')
         obj_entreprise = getattr(obj, owner_field, None)

@@ -22,7 +22,12 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from ExpeditionApp.api_view import ExpeditionViewSet
 from VehiculeApp.api_view import VehiculeViewSet
 
+from EntrepriseApp.api_view import EntrepriseViewSet
+from OffreApp.api_view import OffreViewSet
+
 router = DefaultRouter()
+router.register('entreprises', EntrepriseViewSet)
+router.register('offres', OffreViewSet, basename='offre')
 router.register('expeditions', ExpeditionViewSet)
 router.register('vehicules', VehiculeViewSet)
 

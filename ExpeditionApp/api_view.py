@@ -1,3 +1,6 @@
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from OffreApp.serializers import OffreSerializer
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 from config.permissions import IsChargeur, IsOwnerEntrepriseOrAdmin
@@ -19,3 +22,7 @@ class ExpeditionViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(entreprise=self.request.user.entreprise)
+    @action(detail=True, methods=["get"])
+    def offres(self, request, pk=None):
+        offres = self.get_object().offres.select_related("vehicule").order_by("prix", "delai_jours")
+        return Response(OffreSerializer(offres, many=True).data)

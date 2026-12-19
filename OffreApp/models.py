@@ -38,6 +38,11 @@ class offre(models.Model):
             raise ValidationError("une offre ne peut pas etre faite par un transporteur.")
         if self.vehicule_id and self.vehicule.entreprise_id != self.entreprise_id:
             raise ValidationError("Le véhicule associé à l'offre doit appartenir à la même entreprise que l'offre.")
+        if self.vehicule_id and self.statut in ('p', 'a'):
+            if not self.vehicule.disponible:
+                raise ValidationError("Ce véhicule n'est pas disponible.")
+            if self.expedition_id and self.vehicule.capacite_kg < self.expedition.poids_kg:
+                raise ValidationError("Capacité du véhicule insuffisante.")
         if self.expedition_id and self.statut == 'p' and self.expedition.statut != 'publiee':
             raise ValidationError("L'expédition associée à l'offre doit être publiée pour pouvoir recevoir des offres.")
         if self.expedition_id and self.statut == 'a' and self.expedition.statut != 'publiee':
