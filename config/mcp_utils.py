@@ -12,5 +12,5 @@ def enregistrer(serializer):
     try:
         serializer.save()
     except ValidationError as exc:
-        raise ToolError(" ".join(exc.messages)) from exc
+        raise ToolError(" ".join(map(str, exc.messages))) from exc
     return serializer.data

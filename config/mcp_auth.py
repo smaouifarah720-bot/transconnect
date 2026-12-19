@@ -15,10 +15,12 @@ class JWTTokenVerifier:
         try:
             jwt = AccessToken(token)  # signature + expiration + type "access"
             user_id = jwt[api_settings.USER_ID_CLAIM]
-        except TokenError, KeyError:
+            expiration = jwt["exp"]
+        except (TokenError, KeyError):
             return None
         if (
-            not isinstance(user_id, str)
+            not isinstance(expiration, int)
+            or not isinstance(user_id, str)
             or not await Utilisateur.objects.filter(
                 pk=user_id, is_active=True
             ).aexists()
@@ -29,7 +31,7 @@ class JWTTokenVerifier:
             client_id="transconnect",
             subject=str(user_id),
             scopes=[],
-            expires_at=jwt["exp"],
+            expires_at=expiration,
         )
 
 

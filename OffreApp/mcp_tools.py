@@ -94,5 +94,5 @@ def accepter_offre(
         try:
             proposition.save(update_fields=["statut", "updated_at"])
         except ValidationError as exc:
-            raise ToolError(" ".join(exc.messages)) from exc
+            raise ToolError(" ".join(map(str, exc.messages))) from exc
         return OffreSerializer(proposition).data

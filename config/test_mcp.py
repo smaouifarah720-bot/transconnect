@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 from unittest.mock import patch
 
 from asgiref.sync import async_to_sync
@@ -142,13 +143,19 @@ class MCPTests(TestCase):
                 ("Tunis", 1, self.date - timedelta(days=4)),
             ]:
                 with self.assertRaises(ToolError):
-                    expeditions.publier_expedition("Sfax", city, weight, date, "Test")
-            data = expeditions.publier_expedition("Sfax", "Tunis", 5, self.date, "Test")
+                    expeditions.publier_expedition(
+                        "Sfax", city, Decimal(weight), date, "Test"
+                    )
+            data = expeditions.publier_expedition(
+                "Sfax", "Tunis", Decimal(5), self.date, "Test"
+            )
             self.assertEqual(data["entreprise"], self.b.pk)
             self.assertEqual(data["statut"], "publiee")
             self.assertEqual(self.a.expeditions.count(), 1)
         with self.login_as(self.t), self.assertRaises(ToolError):
-            expeditions.publier_expedition("Sfax", "Tunis", 5, self.date, "Test")
+            expeditions.publier_expedition(
+                "Sfax", "Tunis", Decimal(5), self.date, "Test"
+            )
 
     def test_own_shipments(self):
         with self.login_as(self.b):
@@ -259,12 +266,27 @@ class MCPTests(TestCase):
                 self.assertEqual(len(tools), 9)
                 for tool in tools.values():
                     self.assertNotIn("entreprise_id", tool.input_schema["properties"])
-                self.assertTrue(tools["retirer_offre"].annotations.destructive_hint)
-                self.assertTrue(
-                    tools["changer_disponibilite"].annotations.idempotent_hint
-                )
+                for name in ("retirer_offre", "accepter_offre"):
+                    annotations = tools[name].annotations
+                    self.assertTrue(annotations and annotations.destructive_hint)
+                availability = tools["changer_disponibilite"].annotations
+                self.assertTrue(availability and availability.idempotent_hint)
                 for args in ({"poids_max_kg": -5}, {"date_max": "invalide"}):
                     response = await client.call_tool("rechercher_expeditions", args)
                     self.assertTrue(response.is_error)
 
         async_to_sync(check)()
+
+    def test_shipment_deletion_requires_owner_and_confirmation(self):
+        for route in ("delete", "deleteclass"):
+            path = f"/expedition/{route}/{self.e.pk}/"
+            self.client.logout()
+            self.assertEqual(self.client.post(path).status_code, 404)
+            for other in (self.b, self.t):
+                self.client.force_login(other.gerant)
+                self.assertEqual(self.client.post(path).status_code, 404)
+            self.client.force_login(self.a.gerant)
+            self.assertEqual(self.client.get(path).status_code, 200)
+            self.assertTrue(Expedition.objects.filter(pk=self.e.pk).exists())
+        self.assertEqual(self.client.post(path).status_code, 302)
+        self.assertFalse(Expedition.objects.filter(pk=self.e.pk).exists())

@@ -39,5 +39,5 @@ def changer_disponibilite(
         try:
             vehicule.save(update_fields=["disponible", "updated_at"])
         except ValidationError as exc:
-            raise ToolError(" ".join(exc.messages)) from exc
+            raise ToolError(" ".join(map(str, exc.messages))) from exc
     return VehiculeSerializer(vehicule).data
