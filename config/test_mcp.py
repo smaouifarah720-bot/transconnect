@@ -126,3 +126,14 @@ class MCPTests(TestCase):
             self.assertEqual(self.a.expeditions.count(), 1)
         with self.login_as(self.t), self.assertRaises(ToolError):
             expeditions.publier_expedition("Sfax", "Tunis", 5, self.date, "Test")
+
+    def test_own_shipments(self):
+        with self.login_as(self.b):
+            self.assertEqual(expeditions.mes_expeditions(), [])
+        with self.login_as(self.a):
+            self.assertEqual(expeditions.mes_expeditions("publiee")[0]["id"], self.e.pk)
+            self.assertEqual(expeditions.mes_expeditions("attribuee"), [])
+            with self.assertRaises(ToolError):
+                expeditions.mes_expeditions("inconnu")
+        with self.login_as(self.t), self.assertRaises(ToolError):
+            expeditions.mes_expeditions()

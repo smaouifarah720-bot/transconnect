@@ -1,4 +1,4 @@
-from mcp.server.mcpserver.exceptions import ResourceNotFoundError
+from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
 
 
 from datetime import date, datetime
@@ -79,3 +79,16 @@ def publier_expedition(
         "date_souhaitee": date_souhaitee, "description": description, "statut": "publiee",
     }, context={"entreprise": entreprise})
     return enregistrer(serializer)
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
+def mes_expeditions(
+    statut: Annotated[str | None, Field(description="Statut exact, par exemple publiee ou attribuee")] = None,
+) -> list[dict]:
+    """Liste les expéditions du chargeur connecté, y compris celles qui ne sont plus publiées."""
+    qs = entreprise_courante("chargeur").expeditions.order_by("date_souhaitee")
+    if statut is not None:
+        if statut not in dict(Expedition._meta.get_field("statut").choices):
+            raise ToolError("Statut inconnu.")
+        qs = qs.filter(statut=statut)
+    return ExpeditionSerializer(qs, many=True).data
