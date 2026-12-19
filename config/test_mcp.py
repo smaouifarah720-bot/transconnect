@@ -1,0 +1,115 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from asgiref.sync import async_to_sync
+from django.test import TestCase
+from django.utils import timezone
+from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
+
+from config.asgi import application
+from config.mcp_auth import JWTTokenVerifier
+from EntrepriseApp.models import Entreprise, Utilisateur
+from ExpeditionApp import mcp_tools as expeditions
+from ExpeditionApp.models import Expedition
+from OffreApp import mcp_tools as offres
+from OffreApp.models import offre
+from VehiculeApp import mcp_tools as vehicules
+from VehiculeApp.models import Vehicule
+
+
+class MCPTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        companies = []
+        for i, role in enumerate("cctt"):
+            user = Utilisateur.objects.create_user(
+                username=f"demo{i}", email=f"demo{i}@gmail.com", role=role
+            )
+            companies.append(Entreprise.objects.create(
+                gerant=user, raison_social=f"Test {i}", type_entreprise=role,
+                matricule_fiscal=f"1234567AAM00{i}", adresse="Adresse de démonstration, Tunis",
+            ))
+        cls.a, cls.b, cls.t, cls.z = companies
+        cls.v, cls.w = [
+            Vehicule.objects.create(
+                entreprise=company, immatriculation=f"TEST-{company.pk}",
+                type_vehicule="fourgon", capacite_kg=500, disponible=True,
+            ) for company in (cls.t, cls.z)
+        ]
+        cls.date = timezone.now() + timedelta(days=2)
+        cls.e = Expedition.objects.create(
+            entreprise=cls.a, ville_depart="Sfax", ville_arrive="Tunis",
+            date_souhaitee=cls.date, poids_kg=100, statut="publiee", description="Test",
+        )
+
+    def login_as(self, company):
+        token = AccessToken.for_user(company.gerant)
+        verified = async_to_sync(JWTTokenVerifier().verify_token)(str(token))
+        self.assertIsNotNone(verified)
+        return patch("config.mcp_auth.get_access_token", return_value=verified)
+
+    def test_access(self):
+        verify = async_to_sync(JWTTokenVerifier().verify_token)
+        user = self.t.gerant
+        valid = str(AccessToken.for_user(user))
+        expired = AccessToken.for_user(user)
+        expired.set_exp(lifetime=timedelta(seconds=-5))
+        for invalid in ("invalid", str(expired), str(RefreshToken.for_user(user))):
+            self.assertIsNone(verify(invalid))
+        user.is_active = False
+        user.save()
+        self.assertIsNone(verify(valid))
+        user.delete()
+        self.assertIsNone(verify(valid))
+        with self.assertRaises(ToolError):
+            vehicules.mes_vehicules()
+
+    def test_fleet_ownership(self):
+        with self.login_as(self.z):
+            self.assertEqual([v["id"] for v in vehicules.mes_vehicules()], [self.w.pk])
+            for pk in (self.v.pk, 999):
+                with self.assertRaisesRegex(ToolError, "introuvable"):
+                    vehicules.changer_disponibilite(pk, False)
+        self.v.refresh_from_db()
+        self.assertTrue(self.v.disponible)
+        with self.login_as(self.t):
+            for _ in range(2):
+                self.assertFalse(vehicules.changer_disponibilite(self.v.pk, False)["disponible"])
+            with self.assertRaisesRegex(ToolError, "pas disponible"):
+                offres.proposer_offre(self.e.reference, self.v.pk, 20, 1)
+        with self.login_as(self.a):
+            with self.assertRaises(ToolError):
+                vehicules.changer_disponibilite(self.v.pk, True)
+
+    def test_search_and_resource(self):
+        day = self.date.date()
+        self.assertEqual(len(expeditions.rechercher_expeditions("sfax", "TUNIS", day, day, 100)), 1)
+        self.assertFalse(expeditions.rechercher_expeditions("Sfax", poids_max_kg=99))
+        self.assertEqual(expeditions.fiche_expedition(self.e.reference)["nombre_offres"], 0)
+        self.assertIn("confirmation", expeditions.trajets_compatibles("Sfax", "TEST"))
+        self.e.statut = "annulee"
+        self.e.save()
+        self.assertFalse(expeditions.rechercher_expeditions())
+        for ref in ("absent", self.e.reference):
+            with self.assertRaises(ResourceNotFoundError):
+                expeditions.fiche_expedition(ref)
+
+    def test_offer_rules_and_rest(self):
+        with self.login_as(self.t):
+            for args in [(self.w.pk, 10, 1), (self.v.pk, 0, 1), (self.v.pk, 10, 0)]:
+                with self.assertRaises(ToolError):
+                    offres.proposer_offre(self.e.reference, *args)
+            with self.assertRaises(ToolError):
+                offres.proposer_offre("absent", self.v.pk, 20, 1)
+            self.e.poids_kg = 501
+            self.e.save()
+            with self.assertRaisesRegex(ToolError, "insuffisante"):
+                offres.proposer_offre(self.e.reference, self.v.pk, 20, 1)
+            self.e.poids_kg = 100
+            self.e.save()
+            data = offres.proposer_offre(self.e.reference, self.v.pk, 20, 1)
+            with self.assertRaisesRegex(ToolError, "déjà"):
+                offres.proposer_offre(self.e.reference, self.v.pk, 20, 1)
+        self.client.force_login(self.t.gerant)
+        self.assertEqual(self.client.get("/api/offres/").json(), [data])
