@@ -13,3 +13,8 @@ class OffreSerializer(ModelCleanMixin, serializers.ModelSerializer):
         model = offre
         fields = "__all__"
         read_only_fields = ("entreprise", "statut")
+
+
+def offres_triees(expedition):
+    qs = expedition.offres.select_related("vehicule").order_by("prix", "delai_jours")
+    return OffreSerializer(qs, many=True).data

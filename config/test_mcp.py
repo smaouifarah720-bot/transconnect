@@ -137,3 +137,20 @@ class MCPTests(TestCase):
                 expeditions.mes_expeditions("inconnu")
         with self.login_as(self.t), self.assertRaises(ToolError):
             expeditions.mes_expeditions()
+
+    def test_received(self):
+        for company, vehicle, delay in [(self.t, self.v, 3), (self.z, self.w, 1)]:
+            with self.login_as(company):
+                offres.proposer_offre(self.e.reference, vehicle.pk, 20, delay)
+        with self.login_as(self.a):
+            result = expeditions.offres_recues(self.e.reference)
+            self.assertEqual([row["delai_jours"] for row in result], [1, 3])
+            self.client.force_login(self.a.gerant)
+            self.assertEqual(self.client.get(f"/api/expeditions/{self.e.pk}/offres/").json(), result)
+        with self.login_as(self.b):
+            for ref in ("absent", self.e.reference):
+                with self.assertRaisesRegex(ToolError, "introuvable"):
+                    expeditions.offres_recues(ref)
+        with self.login_as(self.t), self.assertRaises(ToolError):
+            expeditions.offres_recues(self.e.reference)
+        self.assertIn("sans rien accepter", expeditions.comparer_offres(self.e.reference))
