@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from mcp.server.mcpserver.exceptions import ToolError
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from mcp.types import ToolAnnotations
 from pydantic import Field
@@ -9,6 +10,7 @@ from config.mcp import mcp
 from config.mcp_auth import entreprise_courante
 from config.mcp_utils import enregistrer
 from ExpeditionApp.models import Expedition
+from .models import offre
 from .serializers import OffreSerializer
 
 
@@ -45,3 +47,23 @@ def retirer_offre(
             raise ToolError("Offre proposée introuvable.")
         proposition.delete()
     return {"offre_retiree": offre_id}
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True))
+def accepter_offre(
+    offre_id: Annotated[int, Field(description="Offre à accepter après confirmation explicite", gt=0)],
+) -> dict:
+    """Attribue votre expédition et refuse les offres concurrentes. Réservé au chargeur."""
+    entreprise = entreprise_courante("chargeur")
+    with transaction.atomic():
+        proposition = offre.objects.select_for_update().filter(
+            pk=offre_id, expedition__entreprise=entreprise, expedition__statut="publiee", statut="p",
+        ).first()
+        if not proposition:
+            raise ToolError("Offre proposée introuvable.")
+        proposition.statut = "a"
+        try:
+            proposition.save(update_fields=["statut", "updated_at"])
+        except ValidationError as exc:
+            raise ToolError(" ".join(exc.messages)) from exc
+        return OffreSerializer(proposition).data

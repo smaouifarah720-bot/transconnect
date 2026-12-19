@@ -179,3 +179,19 @@ class MCPTests(TestCase):
             offre.objects.filter(pk=pk).update(statut="r")
             with self.assertRaises(ToolError):
                 offres.retirer_offre(pk)
+
+    def test_acceptance(self):
+        with self.login_as(self.t):
+            pk = offres.proposer_offre(self.e.reference, self.v.pk, 20, 2)["id"]
+        with self.login_as(self.z):
+            other = offres.proposer_offre(self.e.reference, self.w.pk, 30, 1)["id"]
+        for company in (self.b, self.t):
+            with self.login_as(company), self.assertRaises(ToolError):
+                offres.accepter_offre(pk)
+        with self.login_as(self.a):
+            self.assertEqual(offres.accepter_offre(pk)["statut"], "a")
+            with self.assertRaises(ToolError):
+                offres.accepter_offre(other)
+        self.e.refresh_from_db()
+        self.assertEqual(self.e.statut, "attribuee")
+        self.assertEqual(offre.objects.get(pk=other).statut, "r")
