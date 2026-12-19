@@ -34,6 +34,24 @@ class TestASGI(TransactionTestCase):
                 response = client.post("/mcp", headers=headers)
                 self.assertEqual(response.status_code, 401)
                 self.assertIn(discovery, response.headers["www-authenticate"])
+            version = "2026-07-28"
+            meta = {
+                "io.modelcontextprotocol/protocolVersion": version,
+                "io.modelcontextprotocol/clientCapabilities": {},
+            }
+            headers = {
+                **auth, "MCP-Protocol-Version": version,
+                "Accept": "application/json, text/event-stream", "Mcp-Method": "tools/list",
+            }
+            request = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": meta}}
+            response = client.post("/mcp", headers=headers, json=request)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("rechercher_expeditions", response.text)
+            self.assertNotIn("entreprise_id", response.text)
+            headers.update({"Mcp-Method": "tools/call", "Mcp-Name": "mes_vehicules"})
+            request.update(method="tools/call", params={"_meta": meta, "name": "mes_vehicules", "arguments": {}})
+            response = client.post("/mcp", headers=headers, json=request)
+            self.assertIn("aucune entreprise", response.text)
             user.is_active = False
             user.save()
             self.assertEqual(client.post("/mcp", headers=auth).status_code, 401)

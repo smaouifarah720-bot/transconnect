@@ -7,7 +7,7 @@ from django.utils import timezone
 from mcp.server.mcpserver.exceptions import ResourceNotFoundError, ToolError
 from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
-from config.asgi import application
+from config.mcp import mcp
 from config.mcp_auth import JWTTokenVerifier
 from EntrepriseApp.models import Entreprise, Utilisateur
 from ExpeditionApp import mcp_tools as expeditions
@@ -195,3 +195,32 @@ class MCPTests(TestCase):
         self.e.refresh_from_db()
         self.assertEqual(self.e.statut, "attribuee")
         self.assertEqual(offre.objects.get(pk=other).statut, "r")
+
+    def test_limit_and_sort(self):
+        for index in range(21):
+            Expedition.objects.create(
+                entreprise=self.a, ville_depart="Sfax", ville_arrive="Tunis",
+                date_souhaitee=self.date + timedelta(days=21-index), poids_kg=100,
+                statut="publiee", description="Texte utilisateur",
+            )
+        result = expeditions.rechercher_expeditions()
+        self.assertEqual(len(result), 20)
+        dates = [item["date_souhaitee"] for item in result]
+        self.assertEqual(dates, sorted(dates))
+
+    def test_schema(self):
+        from mcp import Client
+
+        async def check():
+            async with Client(mcp) as client:
+                tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+                self.assertEqual(len(tools), 9)
+                for tool in tools.values():
+                    self.assertNotIn("entreprise_id", tool.input_schema["properties"])
+                self.assertTrue(tools["retirer_offre"].annotations.destructive_hint)
+                self.assertTrue(tools["changer_disponibilite"].annotations.idempotent_hint)
+                for args in ({"poids_max_kg": -5}, {"date_max": "invalide"}):
+                    response = await client.call_tool("rechercher_expeditions", args)
+                    self.assertTrue(response.is_error)
+
+        async_to_sync(check)()
