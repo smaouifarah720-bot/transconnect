@@ -26,21 +26,35 @@ class MCPTests(TestCase):
             user = Utilisateur.objects.create_user(
                 username=f"demo{i}", email=f"demo{i}@gmail.com", role=role
             )
-            companies.append(Entreprise.objects.create(
-                gerant=user, raison_social=f"Test {i}", type_entreprise=role,
-                matricule_fiscal=f"1234567AAM00{i}", adresse="Adresse de démonstration, Tunis",
-            ))
+            companies.append(
+                Entreprise.objects.create(
+                    gerant=user,
+                    raison_social=f"Test {i}",
+                    type_entreprise=role,
+                    matricule_fiscal=f"1234567AAM00{i}",
+                    adresse="Adresse de démonstration, Tunis",
+                )
+            )
         cls.a, cls.b, cls.t, cls.z = companies
         cls.v, cls.w = [
             Vehicule.objects.create(
-                entreprise=company, immatriculation=f"TEST-{company.pk}",
-                type_vehicule="fourgon", capacite_kg=500, disponible=True,
-            ) for company in (cls.t, cls.z)
+                entreprise=company,
+                immatriculation=f"TEST-{company.pk}",
+                type_vehicule="fourgon",
+                capacite_kg=500,
+                disponible=True,
+            )
+            for company in (cls.t, cls.z)
         ]
         cls.date = timezone.now() + timedelta(days=2)
         cls.e = Expedition.objects.create(
-            entreprise=cls.a, ville_depart="Sfax", ville_arrive="Tunis",
-            date_souhaitee=cls.date, poids_kg=100, statut="publiee", description="Test",
+            entreprise=cls.a,
+            ville_depart="Sfax",
+            ville_arrive="Tunis",
+            date_souhaitee=cls.date,
+            poids_kg=100,
+            statut="publiee",
+            description="Test",
         )
 
     def login_as(self, company):
@@ -75,7 +89,9 @@ class MCPTests(TestCase):
         self.assertTrue(self.v.disponible)
         with self.login_as(self.t):
             for _ in range(2):
-                self.assertFalse(vehicules.changer_disponibilite(self.v.pk, False)["disponible"])
+                self.assertFalse(
+                    vehicules.changer_disponibilite(self.v.pk, False)["disponible"]
+                )
             with self.assertRaisesRegex(ToolError, "pas disponible"):
                 offres.proposer_offre(self.e.reference, self.v.pk, 20, 1)
         with self.login_as(self.a):
@@ -84,9 +100,13 @@ class MCPTests(TestCase):
 
     def test_search_and_resource(self):
         day = self.date.date()
-        self.assertEqual(len(expeditions.rechercher_expeditions("sfax", "TUNIS", day, day, 100)), 1)
+        self.assertEqual(
+            len(expeditions.rechercher_expeditions("sfax", "TUNIS", day, day, 100)), 1
+        )
         self.assertFalse(expeditions.rechercher_expeditions("Sfax", poids_max_kg=99))
-        self.assertEqual(expeditions.fiche_expedition(self.e.reference)["nombre_offres"], 0)
+        self.assertEqual(
+            expeditions.fiche_expedition(self.e.reference)["nombre_offres"], 0
+        )
         self.assertIn("confirmation", expeditions.trajets_compatibles("Sfax", "TEST"))
         self.e.statut = "annulee"
         self.e.save()
@@ -116,8 +136,11 @@ class MCPTests(TestCase):
 
     def test_publish(self):
         with self.login_as(self.b):
-            for city, weight, date in [("sfax", 1, self.date), ("Tunis", 0, self.date),
-                                       ("Tunis", 1, self.date - timedelta(days=4))]:
+            for city, weight, date in [
+                ("sfax", 1, self.date),
+                ("Tunis", 0, self.date),
+                ("Tunis", 1, self.date - timedelta(days=4)),
+            ]:
                 with self.assertRaises(ToolError):
                     expeditions.publier_expedition("Sfax", city, weight, date, "Test")
             data = expeditions.publier_expedition("Sfax", "Tunis", 5, self.date, "Test")
@@ -146,14 +169,18 @@ class MCPTests(TestCase):
             result = expeditions.offres_recues(self.e.reference)
             self.assertEqual([row["delai_jours"] for row in result], [1, 3])
             self.client.force_login(self.a.gerant)
-            self.assertEqual(self.client.get(f"/api/expeditions/{self.e.pk}/offres/").json(), result)
+            self.assertEqual(
+                self.client.get(f"/api/expeditions/{self.e.pk}/offres/").json(), result
+            )
         with self.login_as(self.b):
             for ref in ("absent", self.e.reference):
                 with self.assertRaisesRegex(ToolError, "introuvable"):
                     expeditions.offres_recues(ref)
         with self.login_as(self.t), self.assertRaises(ToolError):
             expeditions.offres_recues(self.e.reference)
-        self.assertIn("sans rien accepter", expeditions.comparer_offres(self.e.reference))
+        self.assertIn(
+            "sans rien accepter", expeditions.comparer_offres(self.e.reference)
+        )
 
     def test_company(self):
         from EntrepriseApp.mcp_tools import mon_entreprise
@@ -199,14 +226,29 @@ class MCPTests(TestCase):
     def test_limit_and_sort(self):
         for index in range(21):
             Expedition.objects.create(
-                entreprise=self.a, ville_depart="Sfax", ville_arrive="Tunis",
-                date_souhaitee=self.date + timedelta(days=21-index), poids_kg=100,
-                statut="publiee", description="Texte utilisateur",
+                entreprise=self.a,
+                ville_depart="Sfax",
+                ville_arrive="Tunis",
+                date_souhaitee=self.date + timedelta(days=21 - index),
+                poids_kg=100,
+                statut="publiee",
+                description="Texte utilisateur",
             )
         result = expeditions.rechercher_expeditions()
         self.assertEqual(len(result), 20)
         dates = [item["date_souhaitee"] for item in result]
         self.assertEqual(dates, sorted(dates))
+
+    def test_wrong_role_and_unpublished(self):
+        self.e.statut = "annulee"
+        self.e.save()
+        for company in (self.a, self.t):
+            with self.login_as(company), self.assertRaises(ToolError):
+                offres.proposer_offre(self.e.reference, self.v.pk, 20, 1)
+        self.t.gerant.role = "c"
+        self.t.gerant.save()
+        with self.login_as(self.t), self.assertRaisesRegex(ToolError, "rôle"):
+            vehicules.mes_vehicules()
 
     def test_schema(self):
         from mcp import Client
@@ -218,7 +260,9 @@ class MCPTests(TestCase):
                 for tool in tools.values():
                     self.assertNotIn("entreprise_id", tool.input_schema["properties"])
                 self.assertTrue(tools["retirer_offre"].annotations.destructive_hint)
-                self.assertTrue(tools["changer_disponibilite"].annotations.idempotent_hint)
+                self.assertTrue(
+                    tools["changer_disponibilite"].annotations.idempotent_hint
+                )
                 for args in ({"poids_max_kg": -5}, {"date_max": "invalide"}):
                     response = await client.call_tool("rechercher_expeditions", args)
                     self.assertTrue(response.is_error)

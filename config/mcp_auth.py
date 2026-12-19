@@ -5,7 +5,6 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import AccessToken
 
-
 from EntrepriseApp.models import Utilisateur
 
 
@@ -14,14 +13,24 @@ class JWTTokenVerifier:
 
     async def verify_token(self, token: str) -> MCPAccessToken | None:
         try:
-            jwt = AccessToken(token)            # signature + expiration + type "access"
+            jwt = AccessToken(token)  # signature + expiration + type "access"
             user_id = jwt[api_settings.USER_ID_CLAIM]
-        except (TokenError, KeyError):
+        except TokenError, KeyError:
             return None
-        if not isinstance(user_id, str) or not await Utilisateur.objects.filter(pk=user_id, is_active=True).aexists():
+        if (
+            not isinstance(user_id, str)
+            or not await Utilisateur.objects.filter(
+                pk=user_id, is_active=True
+            ).aexists()
+        ):
             return None
-        return MCPAccessToken(token=token, client_id="transconnect", subject=str(user_id),
-                              scopes=[], expires_at=jwt["exp"])
+        return MCPAccessToken(
+            token=token,
+            client_id="transconnect",
+            subject=str(user_id),
+            scopes=[],
+            expires_at=jwt["exp"],
+        )
 
 
 def utilisateur_courant() -> Utilisateur:
@@ -29,9 +38,11 @@ def utilisateur_courant() -> Utilisateur:
     access = get_access_token()
     if access is None:
         raise ToolError("Utilisateur non authentifié.")
-    user = Utilisateur.objects.select_related("entreprise").filter(
-        pk=access.subject, is_active=True
-    ).first()
+    user = (
+        Utilisateur.objects.select_related("entreprise")
+        .filter(pk=access.subject, is_active=True)
+        .first()
+    )
     if not user:
         raise ToolError("Utilisateur non authentifié.")
     return user
@@ -44,6 +55,9 @@ def entreprise_courante(type_requis: str | None = None):
         raise ToolError("Votre compte n'est associé à aucune entreprise.")
     if user.role != entreprise.type_entreprise:
         raise ToolError("Le rôle du compte ne correspond pas à son entreprise.")
-    if type_requis and entreprise.get_type_entreprise_display() != type_requis:
+    if type_requis and entreprise.type_entreprise != {
+        "transporteur": "t",
+        "chargeur": "c",
+    }.get(type_requis):
         raise ToolError(f"Action réservée aux entreprises de type {type_requis}.")
     return entreprise

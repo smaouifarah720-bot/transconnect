@@ -10,7 +10,9 @@ class ModelCleanMixin:
         obj = copy(self.instance) if self.instance else self.Meta.model()
         if not self.instance:
             user = getattr(self.context.get("request"), "user", None)
-            obj.entreprise = self.context.get("entreprise") or getattr(user, "entreprise", None)
+            obj.entreprise = self.context.get("entreprise") or getattr(
+                user, "entreprise", None
+            )
             if not obj.entreprise_id:
                 raise serializers.ValidationError("Entreprise requise.")
             attrs["entreprise"] = obj.entreprise
@@ -19,5 +21,7 @@ class ModelCleanMixin:
         try:
             obj.clean()
         except ValidationError as exc:
-            raise serializers.ValidationError(getattr(exc, "message_dict", exc.messages)) from exc
+            raise serializers.ValidationError(
+                getattr(exc, "message_dict", exc.messages)
+            ) from exc
         return attrs

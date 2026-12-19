@@ -15,7 +15,7 @@ mcp = MCPServer(
 )
 
 # Enregistrement des outils de chaque application (même rôle que le router DRF)
-import ExpeditionApp.mcp_tools  # noqa: E402,F401
-import VehiculeApp.mcp_tools  # noqa: E402,F401
-import OffreApp.mcp_tools  # noqa: E402,F401
 import EntrepriseApp.mcp_tools  # noqa: E402,F401
+import ExpeditionApp.mcp_tools  # noqa: E402,F401
+import OffreApp.mcp_tools  # noqa: E402,F401
+import VehiculeApp.mcp_tools  # noqa: E402,F401

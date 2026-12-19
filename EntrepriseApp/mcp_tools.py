@@ -1,5 +1,6 @@
 from config.mcp import mcp
 from config.mcp_auth import entreprise_courante
+
 from .serializers import EntrepriseSerializer
 
 
